@@ -1,0 +1,380 @@
+{
+  "trained_at": "2026-12-17T17:54:42",
+  "classifier_version": "0.2.0",
+  "anomaly_version": "0.2.0",
+  "splits": {
+    "train": 4200,
+    "val": 900,
+    "test": 900
+  },
+  "classifier": {
+    "accuracy": 0.9867,
+    "macro_f1": 0.9873,
+    "per_class": {
+      "valid": {
+        "precision": 0.9867,
+        "recall": 0.9867,
+        "f1": 0.9867,
+        "support": 450
+      },
+      "thin_wall": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 94
+      },
+      "missing_draft": {
+        "precision": 0.9792,
+        "recall": 1.0,
+        "f1": 0.9895,
+        "support": 94
+      },
+      "hole_near_edge": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 94
+      },
+      "sharp_internal_corner": {
+        "precision": 0.9574,
+        "recall": 0.9375,
+        "f1": 0.9474,
+        "support": 96
+      },
+      "open_shell": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 72
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "valid",
+        "thin_wall",
+        "missing_draft",
+        "hole_near_edge",
+        "sharp_internal_corner",
+        "open_shell"
+      ],
+      "matrix": [
+        [
+          444,
+          0,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          0,
+          94,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          94,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          94,
+          0,
+          0
+        ],
+        [
+          6,
+          0,
+          0,
+          0,
+          90,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          72
+        ]
+      ]
+    },
+    "calibration": {
+      "ece": 0.0065,
+      "brier": 0.0187,
+      "reliability": [
+        {
+          "bin": [
+            0.4,
+            0.5
+          ],
+          "count": 1,
+          "accuracy": 0.0,
+          "confidence": 0.4995
+        },
+        {
+          "bin": [
+            0.5,
+            0.6
+          ],
+          "count": 1,
+          "accuracy": 0.0,
+          "confidence": 0.5845
+        },
+        {
+          "bin": [
+            0.6,
+            0.7
+          ],
+          "count": 2,
+          "accuracy": 0.5,
+          "confidence": 0.67
+        },
+        {
+          "bin": [
+            0.7,
+            0.8
+          ],
+          "count": 4,
+          "accuracy": 0.5,
+          "confidence": 0.7666
+        },
+        {
+          "bin": [
+            0.8,
+            0.9
+          ],
+          "count": 6,
+          "accuracy": 0.5,
+          "confidence": 0.8712
+        },
+        {
+          "bin": [
+            0.9,
+            1.0
+          ],
+          "count": 886,
+          "accuracy": 0.9955,
+          "confidence": 0.9942
+        }
+      ]
+    },
+    "accuracy_by_family": {
+      "box": 0.9789,
+      "l_bracket": 0.9808,
+      "plate": 1.0
+    },
+    "top_features_by_gain": [
+      {
+        "feature": "n_solids",
+        "gain": 88.855
+      },
+      {
+        "feature": "frac_thk_lt_1_5",
+        "gain": 76.857
+      },
+      {
+        "feature": "healing_actions",
+        "gain": 71.398
+      },
+      {
+        "feature": "n_sharp_concave",
+        "gain": 53.571
+      },
+      {
+        "feature": "hole_edge_ratio_min",
+        "gain": 39.66
+      },
+      {
+        "feature": "len_sharp_concave_rel",
+        "gain": 38.224
+      },
+      {
+        "feature": "area_frac_draft_lt_1",
+        "gain": 36.86
+      },
+      {
+        "feature": "area_frac_draft_lt_0_5",
+        "gain": 35.823
+      },
+      {
+        "feature": "watertight",
+        "gain": 28.677
+      },
+      {
+        "feature": "boundary_edges",
+        "gain": 28.372
+      },
+      {
+        "feature": "edge_len_mean",
+        "gain": 24.998
+      },
+      {
+        "feature": "thk_min",
+        "gain": 22.922
+      },
+      {
+        "feature": "min_concave_radius",
+        "gain": 18.042
+      },
+      {
+        "feature": "thk_p5",
+        "gain": 5.516
+      },
+      {
+        "feature": "frac_thk_lt_1_0",
+        "gain": 5.488
+      },
+      {
+        "feature": "edge_len_min",
+        "gain": 5.085
+      },
+      {
+        "feature": "frac_cylinder",
+        "gain": 4.154
+      },
+      {
+        "feature": "dihedral_mean",
+        "gain": 3.617
+      },
+      {
+        "feature": "dihedral_std",
+        "gain": 3.213
+      },
+      {
+        "feature": "thk_min_over_median",
+        "gain": 2.961
+      }
+    ],
+    "n_estimators": 177
+  },
+  "anomaly": {
+    "roc_auc": 0.99,
+    "roc_auc_isolation_forest_alone": 0.6686,
+    "method": "isolation_forest + feature_envelope",
+    "false_positive_rate_on_good": 0.0244,
+    "flag_rate_by_class": {
+      "valid": 0.0244,
+      "thin_wall": 1.0,
+      "missing_draft": 1.0,
+      "hole_near_edge": 1.0,
+      "sharp_internal_corner": 0.8333,
+      "open_shell": 1.0
+    }
+  },
+  "by_input_type": {
+    "brep": {
+      "test_records": 450,
+      "classifier_accuracy": 1.0,
+      "classifier_macro_f1": 1.0,
+      "anomaly_roc_auc": 0.9967,
+      "anomaly_false_positive_rate": 0.0133,
+      "rules_flag_rate_on_defective": 1.0,
+      "rules_flag_rate_on_good": 0.0
+    },
+    "mesh": {
+      "test_records": 450,
+      "classifier_accuracy": 0.9733,
+      "classifier_macro_f1": 0.9744,
+      "anomaly_roc_auc": 0.9774,
+      "anomaly_false_positive_rate": 0.0356,
+      "rules_flag_rate_on_defective": 1.0,
+      "rules_flag_rate_on_good": 0.0
+    }
+  },
+  "ablation_test_split": {
+    "rules_only": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "tp": 450,
+      "fp": 0,
+      "fn": 0,
+      "tn": 450
+    },
+    "classifier_only": {
+      "precision": 0.9867,
+      "recall": 0.9867,
+      "f1": 0.9867,
+      "accuracy": 0.9867,
+      "tp": 444,
+      "fp": 6,
+      "fn": 6,
+      "tn": 444
+    },
+    "anomaly_only": {
+      "precision": 0.9753,
+      "recall": 0.9644,
+      "f1": 0.9698,
+      "accuracy": 0.97,
+      "tp": 434,
+      "fp": 11,
+      "fn": 16,
+      "tn": 439
+    },
+    "ml_only (classifier or anomaly)": {
+      "precision": 0.9673,
+      "recall": 0.9867,
+      "f1": 0.9769,
+      "accuracy": 0.9767,
+      "tp": 444,
+      "fp": 15,
+      "fn": 6,
+      "tn": 435
+    },
+    "combined (rules or classifier)": {
+      "precision": 0.9868,
+      "recall": 1.0,
+      "f1": 0.9934,
+      "accuracy": 0.9933,
+      "tp": 450,
+      "fp": 6,
+      "fn": 0,
+      "tn": 444
+    },
+    "note": "Rules are exact on synthetic parts by construction: every good part was verified to pass and every defect was confirmed by its rule. Real-world files will score lower."
+  },
+  "held_out_defect_types": {
+    "thin_wall": {
+      "test_parts": 94,
+      "classifier_without_this_class_flags_defective": 0.0106,
+      "anomaly_detector_flags": 1.0,
+      "either": 1.0
+    },
+    "missing_draft": {
+      "test_parts": 94,
+      "classifier_without_this_class_flags_defective": 0.0319,
+      "anomaly_detector_flags": 1.0,
+      "either": 1.0
+    },
+    "hole_near_edge": {
+      "test_parts": 94,
+      "classifier_without_this_class_flags_defective": 0.0745,
+      "anomaly_detector_flags": 1.0,
+      "either": 1.0
+    },
+    "sharp_internal_corner": {
+      "test_parts": 96,
+      "classifier_without_this_class_flags_defective": 0.125,
+      "anomaly_detector_flags": 0.8333,
+      "either": 0.8333
+    },
+    "open_shell": {
+      "test_parts": 72,
+      "classifier_without_this_class_flags_defective": 0.0,
+      "anomaly_detector_flags": 1.0,
+      "either": 1.0
+    }
+  },
+  "seconds": 4.8
+}

@@ -1,0 +1,22 @@
+# GeoValidate - tested with Python 3.12 on Windows 11 (the versions below).
+# CAD kernel (OpenCascade via CadQuery): STEP / IGES import, B-Rep analysis, synthetic parts
+cadquery==2.8.0
+cadquery-ocp==7.9.3.1.1
+# meshes, ray casting
+trimesh==5.2.5
+embreex==4.4.0.post1
+rtree==1.4.1
+numpy==2.5.5
+scipy==1.18.1
+# machine learning
+scikit-learn==1.10.0
+xgboost==3.4.1
+joblib==1.6.0
+pandas==3.1.2
+# config, reports, UI
+PyYAML==6.0.5
+Jinja2==3.1.6
+plotly==7.2.0
+streamlit==1.68.0
+# tests
+pytest==9.2.0

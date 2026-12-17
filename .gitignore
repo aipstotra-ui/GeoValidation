@@ -1,0 +1,20 @@
+# environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# generated data (rebuild with training/build_dataset.py)
+data/
+# saved validation results from the CLI / UI
+results/
+
+# local tool settings
+.claude/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

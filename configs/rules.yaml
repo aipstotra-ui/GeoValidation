@@ -1,0 +1,94 @@
+# GeoValidate rule configuration.
+#
+# `rules` holds every rule with its default parameters.  A profile only lists
+# what it changes; anything not listed falls back to the rule defaults.
+# Common keys for every rule: enabled (bool), severity (Critical|Major|Minor|Info).
+
+version: "1.0.0"
+default_profile: injection_molding
+
+verdict:
+  # If true, any Major issue fails the part instead of "PASS WITH WARNINGS".
+  major_fails: false
+
+rules:
+  TOPO-001:
+    name: Closed shell (watertight)
+    category: topology
+    defect_type: open_shell
+    severity: Critical
+  TOPO-002:
+    name: No non-manifold edges
+    category: topology
+    defect_type: non_manifold
+    severity: Critical
+  TOPO-004:
+    name: No sliver faces
+    category: topology
+    defect_type: sliver_face
+    severity: Minor
+    min_area_mm2: 0.01
+  TOPO-005:
+    name: Consistent normal orientation
+    category: topology
+    defect_type: flipped_normal
+    severity: Major
+  TOPO-006:
+    name: No tiny edges
+    category: topology
+    defect_type: tiny_edge
+    severity: Minor
+    min_length_mm: 0.01
+  DFM-101:
+    name: Minimum wall thickness
+    category: manufacturability
+    defect_type: thin_wall
+    severity: Major
+    min_thickness_mm: 1.5
+  DFM-102:
+    name: Minimum draft angle
+    category: manufacturability
+    defect_type: missing_draft
+    severity: Major
+    min_draft_deg: 1.0
+    pull_direction: [0, 0, 1]
+  DFM-103:
+    name: Hole distance to edge
+    category: manufacturability
+    defect_type: hole_near_edge
+    severity: Major
+    # hole centre to nearest edge, as a multiple of the hole diameter
+    min_edge_distance_ratio: 2.0
+  DFM-104:
+    name: Internal corner radius
+    category: manufacturability
+    defect_type: sharp_internal_corner
+    severity: Minor
+    min_radius_mm: 0.5
+  DFM-105:
+    name: Hole depth to diameter ratio
+    category: manufacturability
+    defect_type: deep_hole
+    severity: Minor
+    max_ratio: 10.0
+
+profiles:
+  injection_molding:
+    label: Injection Molding
+    rules:
+      DFM-101: { min_thickness_mm: 1.5 }
+      DFM-102: { min_draft_deg: 1.0, pull_direction: [0, 0, 1] }
+      DFM-104: { min_radius_mm: 0.5 }
+  cnc_machining:
+    label: CNC Machining
+    rules:
+      DFM-101: { min_thickness_mm: 0.8 }
+      DFM-102: { enabled: false }
+      DFM-104: { min_radius_mm: 1.0 }
+  3d_printing:
+    label: 3D Printing
+    rules:
+      DFM-101: { min_thickness_mm: 0.8 }
+      DFM-102: { enabled: false }
+      DFM-103: { enabled: false }
+      TOPO-001: { severity: Critical }
