@@ -509,7 +509,7 @@ def page_rules():
         disabled=["rule", "name", "category", "threshold"],
         column_config={
             "severity": st.column_config.SelectboxColumn(options=SEVERITIES, required=True),
-            "value": st.column_config.NumberColumn(min_value=0.0, step=0.1, format="%.3f"),
+            "value": st.column_config.NumberColumn(min_value=0.0, step=0.001, format="%.3f"),
         },
     )
     c1, c2 = st.columns(2)
