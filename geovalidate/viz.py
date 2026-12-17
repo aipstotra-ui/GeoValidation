@@ -155,7 +155,10 @@ def make_figure(analysis, issues: list | None = None, mode: str = "severity",
     axis = dict(color="#8a8f98", gridcolor="rgba(138,143,152,0.25)", zerolinecolor="rgba(138,143,152,0.4)",
                 backgroundcolor="rgba(0,0,0,0)", showbackground=False)
     scene = dict(aspectmode="manual", aspectratio=dict(x=float(ar[0]), y=float(ar[1]), z=float(ar[2])),
-                 xaxis=dict(axis, title="X mm"), yaxis=dict(axis, title="Y mm"), zaxis=dict(axis, title="Z mm"),
+                 # fewer ticks on short axes so their labels do not overlap
+                 xaxis=dict(axis, title="X mm", nticks=max(2, int(round(7 * ar[0])))),
+                 yaxis=dict(axis, title="Y mm", nticks=max(2, int(round(7 * ar[1])))),
+                 zaxis=dict(axis, title="Z mm", nticks=max(2, int(round(7 * ar[2])))),
                  camera=dict(eye=dict(x=1.4, y=-1.7, z=1.2)))
     if hl:
         pts = np.array([analysis.faces[i].centroid for i in hl if 0 <= i < n_faces])
