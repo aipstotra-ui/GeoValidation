@@ -1,257 +1,262 @@
 # GeoValidate
 
-Automated CAD geometry validation with rules and machine learning.
+**Catch manufacturing problems in a CAD part before it goes to the shop.**
 
-GeoValidate reads a 3D part (STEP, IGES, STL or OBJ) and checks it for topology
-errors and manufacturability problems. It reports each problem with its location
-on the part, how severe it is, how sure the system is, and a suggested fix. Every
-part gets a verdict: **PASS**, **PASS WITH WARNINGS** or **FAIL**.
+Give GeoValidate a STEP, IGES, STL or OBJ file and it reports what's wrong with
+it: walls too thin to mold, faces with no draft, holes drilled too close to an
+edge, sharp internal corners a cutter can't reach, or a model that isn't even
+closed. Every finding comes with where it is on the part, how sure we are, and
+what to do about it. The part ends up with a simple verdict: **PASS**,
+**PASS WITH WARNINGS** or **FAIL**.
 
-Each part is checked three ways:
+![Validating a plate with a hole too close to the edge](docs/images/validate.png)
 
-1. **Deterministic rules** measure the geometry: wall thickness by ray casting,
-   draft angle, hole-to-edge distance, internal corner radius and watertightness.
-   Thresholds come from a YAML file with one profile per manufacturing process.
-2. **An XGBoost classifier** predicts which defect class the part belongs to, and
-   lists the features that drove the prediction.
-3. **An anomaly detector**, trained only on good parts, flags parts that look
-   unlike anything it has seen before. It is an Isolation Forest combined with a
-   feature-range envelope.
-
-A fusion step merges these three results into one ranked issue list. Users can
-accept or dismiss each issue in the web UI, and the verdict updates to match.
-
-This repository contains the working prototype described in the design document:
-3 part families, 5 defect types, 3 profiles, a CLI, JSON and HTML reports, and a
-Streamlit + Plotly UI.
+*A plate with a hole too close to its edge. The rule measured the distance, the
+ML classifier agrees, and "Show in 3D" zooms straight to the offending hole.*
 
 ---
 
-## Quick start
+## Why rules *and* machine learning?
 
-Requires Python 3.12 (tested on Windows 11; the packages below also install on
-Linux and macOS).
+Design-for-manufacturing checks are mostly geometry. Wall thickness, draft angle
+and hole spacing can be measured exactly, so that's what GeoValidate does first:
+a set of deterministic rules whose thresholds live in a YAML file you can read
+and change.
+
+The machine learning sits next to the rules, not in place of them:
+
+- An **XGBoost classifier** looks at 65 features of the part and says which kind
+  of defect it most likely has. When it agrees with a rule, confidence goes up.
+  When it flags something the rules didn't, you get an advisory note rather than
+  a failed part.
+- An **anomaly detector**, trained only on good parts, tells you when a part
+  looks unlike anything it has seen. That's the safety net for problems nobody
+  wrote a rule for. In testing it caught 83–100% of defect types it had never
+  been shown.
+
+Both explain themselves. The classifier shows which features pushed its
+prediction (SHAP values) and the anomaly detector lists the measurements that
+fell outside the normal range.
+
+![ML details for a thin-walled bracket](docs/images/ml_details.png)
+
+---
+
+## Getting started
+
+You'll need Python 3.12. It's tested on Windows 11, but every dependency also
+installs on Linux and macOS.
 
 ```bash
+git clone https://github.com/aipstotra-ui/GeoValidation.git
+cd GeoValidation
 python -m venv .venv
 # Windows: .venv\Scripts\activate      Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Trained models are already in `models/`, so validation works straight away.
+The trained models are already in `models/`, and `samples/` has a handful of good
+and broken parts to try, so you can start right away.
 
-### Validate a file (CLI)
+### From the command line
 
 ```bash
 python -m geovalidate samples/bracket_thin_wall.step
-python -m geovalidate samples/plate_valid.stl --profile cnc_machining
-python -m geovalidate part.step --json result.json --html report.html
-python -m geovalidate part.step --no-ml          # rules only
 ```
-
-The exit code is `0` for PASS or PASS WITH WARNINGS, `1` for FAIL and `2` for
-input errors, so the CLI can gate a CI pipeline.
-
-Example output:
 
 ```
 bracket_thin_wall.step  [Injection Molding]  ->  PASS WITH WARNINGS
   Critical 0 · Major 1 · Minor 0 · Info 0   anomaly 1.00
-  ISS-01 Major    Thin wall                    faces [1,2,5]  conf 1.00
+  ISS-01 Major    Thin wall                    faces [4,7]  conf 1.00
+      Wall is 1.09 mm at face 4, below the 1.5 mm minimum for Injection Molding. Affected: faces 4, 7. The ML classifier agrees (100% thin wall).
+  note: The anomaly detector rates this part as unusual compared with known-good parts: review recommended.
 ```
 
-### Web UI
+A few more things you can do:
+
+```bash
+python -m geovalidate part.stl --profile cnc_machining      # different process, different limits
+python -m geovalidate part.step --json result.json --html report.html
+python -m geovalidate part.step --no-ml                     # rules only
+```
+
+The exit code is `0` for a pass (with or without warnings), `1` for a fail and
+`2` if the file couldn't be read, so you can drop it into a CI pipeline as a gate.
+
+### In the browser
 
 ```bash
 streamlit run app/streamlit_app.py
 ```
 
-The UI has four pages:
+Upload one or more files, or generate a sample part with a defect of your choice
+if you just want to see what happens. Pick a manufacturing profile and you'll get
+the verdict, an interactive 3D view and the list of issues.
 
-- **Validate**
-  - Upload one or more files (several files become a batch with a summary
-    table), or generate a synthetic sample part with a chosen defect.
-  - Pick a profile and switch the ML models on or off.
-  - Read the verdict, then view the part in 3D. Colour it by issue severity,
-    wall thickness or draft angle; "Show in 3D" zooms to an issue's location.
-  - Accept, dismiss, reopen or comment on each issue. Changes recompute the
-    verdict and are saved.
-  - Inspect the ML details: class probabilities, top features, and the features
-    behind the anomaly score.
-  - Download the JSON result and the stand-alone HTML report.
-- **Dashboard**: verdicts and open issues across all saved validations.
-- **Models**: test-set metrics, confusion matrix, per-input-type results,
-  ablation and held-out-defect experiments.
-- **Rules**: edit thresholds, severities or on/off per rule for the current
-  session. Permanent changes go in `configs/rules.yaml`.
+The 3D view can colour the part by issue severity, by wall thickness or by draft
+angle. The thickness and draft scales are anchored to the limit of the profile
+you picked, so red always means "below the limit":
 
-### Sample parts
+| Wall thickness | Draft angle |
+|---|---|
+| ![Thin wall on an L-bracket in red](docs/images/thickness.png) | ![Box walls with no draft, from an STL](docs/images/draft.png) |
+| The bracket's upright is 1.09 mm thick against a 1.5 mm minimum. | A box exported as STL with perfectly vertical walls. |
 
-`samples/` holds valid and defective parts as STEP, plus STL versions of some.
-Regenerate them with:
+Each issue can be **accepted**, **dismissed** or commented on. Dismissing an
+issue recomputes the verdict, and everything is saved, so the **Dashboard** keeps
+a running history of what's been checked:
 
-```bash
-python samples/make_samples.py
-```
+![Dashboard](docs/images/dashboard.png)
+
+The **Models** page shows how the models did on held-out data, and the **Rules**
+page lets you try different thresholds for the current session without touching
+the config file:
+
+| Models | Rules |
+|---|---|
+| ![Model metrics and confusion matrix](docs/images/models.png) | ![Rule thresholds editor](docs/images/rules.png) |
+
+### Reports
+
+Every validation can be exported as JSON (for other tools) or as a stand-alone
+HTML report. The report embeds the 3D viewer, so it works offline and can be
+emailed or attached to a ticket.
+
+<p align="center"><img src="docs/images/report.png" alt="HTML report" width="720"></p>
 
 ---
 
-## Rules and profiles
+## The rules
 
-All thresholds live in [`configs/rules.yaml`](configs/rules.yaml). A profile lists
-only what it changes; anything it does not list keeps the rule default.
+Everything here is configured in [`configs/rules.yaml`](configs/rules.yaml).
+Each manufacturing profile only lists what it changes and inherits the rest.
 
-| Rule | Checks | Default severity | Injection Molding | CNC Machining | 3D Printing |
+| Rule | What it checks | Severity | Injection molding | CNC machining | 3D printing |
 |---|---|---|---|---|---|
-| TOPO-001 | Closed shell (watertight) | Critical | on | on | on |
-| TOPO-002 | No non-manifold edges | Critical | on | on | on |
-| TOPO-004 | No sliver faces (< 0.01 mm²) | Minor | on | on | on |
-| TOPO-005 | Consistent normal orientation | Major | on | on | on |
-| TOPO-006 | No tiny edges (< 0.01 mm) | Minor | on | on | on |
+| TOPO-001 | The shell is closed (watertight) | Critical | ✓ | ✓ | ✓ |
+| TOPO-002 | No non-manifold edges | Critical | ✓ | ✓ | ✓ |
+| TOPO-004 | No sliver faces (< 0.01 mm²) | Minor | ✓ | ✓ | ✓ |
+| TOPO-005 | Face normals point the same way | Major | ✓ | ✓ | ✓ |
+| TOPO-006 | No tiny edges (< 0.01 mm) | Minor | ✓ | ✓ | ✓ |
 | DFM-101 | Minimum wall thickness | Major | 1.5 mm | 0.8 mm | 0.8 mm |
-| DFM-102 | Minimum draft angle (pull +Z) | Major | 1.0° | off | off |
-| DFM-103 | Hole centre to edge ≥ k × diameter | Major | 2.0 | 2.0 | off |
+| DFM-102 | Minimum draft angle (pull along +Z) | Major | 1.0° | off | off |
+| DFM-103 | Hole centre to edge, as a multiple of the diameter | Major | 2.0× | 2.0× | off |
 | DFM-104 | Internal corner radius | Minor | 0.5 mm | 1.0 mm | 0.5 mm |
-| DFM-105 | Hole depth : diameter | Minor | ≤ 10 | ≤ 10 | ≤ 10 |
+| DFM-105 | Hole depth to diameter | Minor | ≤ 10 | ≤ 10 | ≤ 10 |
 
-The verdict is decided by the open (not dismissed) issues:
+How the verdict is decided:
 
-- any Critical issue → **FAIL**
-- any Major issue → **PASS WITH WARNINGS** (or FAIL if `verdict.major_fails: true`)
-- otherwise → **PASS**
+- any open **Critical** issue fails the part;
+- any open **Major** issue gives PASS WITH WARNINGS (set `verdict.major_fails: true`
+  if you'd rather fail);
+- anything else passes.
 
-An ML finding with no matching rule failure becomes an advisory **Info** issue.
-It never changes the verdict on its own. ML findings for rules that the profile
-turns off are suppressed.
-
----
-
-## How it works
-
-```
-file ─► ingest ─► analyze ─► rules ─┐
-        (heal,    (faces,     │     ├─► fusion ─► issues + verdict ─► JSON / HTML / UI
-        tessellate) holes,    └► features ─► classifier + anomaly ─┘
-                  thickness, draft, creases)
-```
-
-| Module | Role |
-|---|---|
-| `geovalidate/ingest.py` | Reads STEP/IGES with OpenCascade (with shape healing and a healing log) and STL/OBJ with trimesh (vertex welding, repair). B-Rep parts are tessellated with a face id for every triangle. Meshes are segmented into face regions. |
-| `geovalidate/analyze.py` | Geometry analysis. Classifies faces (plane/cylinder/cone/…, including canonical-surface recognition for B-spline and revolution faces). Measures wall thickness by Embree ray casting, and draft angle per face and per triangle. Recognises holes (coaxial concave cylinders and cones), measures hole-to-edge distance, and finds concave edges, fillets and their radii. |
-| `geovalidate/rules.py` | The rule engine. Each rule returns pass, fail or disabled, with findings (faces, measured value, location). |
-| `geovalidate/features.py` | 65 features: size, shape ratios, topology counts, surface-type fractions, thickness and draft distributions, hole and corner statistics, and the input type. |
-| `geovalidate/ml.py` | Loads the models. Runs the classifier with per-prediction feature contributions (XGBoost SHAP values) and the anomaly detector, which reports the features furthest outside the normal range. |
-| `geovalidate/fusion.py` | Merges rule and ML results into issues. Sets confidence (higher when rule and ML agree), priority, explanations and suggested fixes, then computes the verdict. |
-| `geovalidate/pipeline.py` | `validate_file()` end to end, `recompute()` after a review action, and saving results. |
-| `geovalidate/report.py`, `viz.py` | JSON and stand-alone HTML report (Plotly is embedded, so it works offline), and the Plotly 3D figure. |
-| `training/generate_parts.py` | Parametric generator for plates, L-brackets and boxes, with holes, pockets, ribs, bosses, fillets and draft. |
-| `training/inject_defects.py` | Injects each of the 5 defect types. Every injection is confirmed by its rule, and design-rule defects must measure at least 10 % beyond the limit. |
-| `training/build_dataset.py` | Builds the labelled dataset. |
-| `training/train_models.py` | Trains and evaluates the models and writes `models/`. |
-
-### Exact CAD vs. meshes
-
-STEP and IGES files keep the exact surfaces, so faces, normals and radii are
-exact. STL and OBJ files are only triangles, so GeoValidate reconstructs the
-structure from them:
-
-- Triangles are grouped into face regions.
-- Cylinders and cones are fitted. A fit is accepted only if its residual is
-  small and its surface normals agree with the facet normals.
-- Draft is measured on the fitted surfaces, not on individual facets.
-- Holes are rebuilt from pieces too small to fit on their own.
-- Fillet radii are estimated from creases between facets.
-
-Measurements from meshes carry a stated tolerance: draft ±0.3° on surfaces that
-could not be fitted, and corner radius ±15 %. A mesh is flagged only when it is
-clearly beyond the limit after that tolerance.
+ML findings on their own never fail a part. They show up as Info issues, and
+they're suppressed for rules the profile switches off (no "missing draft"
+nagging on a CNC part).
 
 ---
 
-## Training data and models
+## How it works under the hood
 
-There is no public labelled dataset of manufacturability defects, so the models
-are trained on synthetic parts.
+```
+file ─► ingest ─► analyze ─┬─► rules ─────────────────────┐
+        heal,     faces,   │                              ├─► fusion ─► issues + verdict ─► JSON / HTML / UI
+        mesh      holes,   └─► features ─► classifier ────┤
+                  thickness,               anomaly ───────┘
+                  draft, fillets
+```
+
+- **Ingest** (`geovalidate/ingest.py`). STEP and IGES go through OpenCascade,
+  with shape healing that's logged in the result. STL and OBJ go through trimesh
+  and get their duplicate vertices welded (normals are left alone, so a flipped
+  mesh still gets reported). B-Rep parts are tessellated
+  so that every triangle knows which CAD face it came from.
+- **Analyze** (`geovalidate/analyze.py`). This is where the measuring happens:
+  - surface types, including recognising cylinders and cones hiding inside
+    B-spline faces;
+  - wall thickness by ray casting with Embree;
+  - draft angle per face;
+  - holes, as coaxial concave cylinders and cones;
+  - fillets and their radii.
+- **Rules** (`geovalidate/rules.py`). Each rule returns pass, fail or disabled,
+  with the faces involved, the measured value and a location.
+- **Features and ML** (`features.py`, `ml.py`). 65 features per part: size, shape
+  ratios, topology counts, surface-type mix, thickness and draft distributions,
+  hole and corner statistics. They feed the classifier and the anomaly detector.
+- **Fusion** (`fusion.py`). This merges rule and ML results into one ranked list
+  of issues, each with confidence, priority, explanation and suggested fix.
+
+### STL files are harder, and that's handled
+
+A STEP file knows that a hole is a cylinder. An STL file only has triangles. To
+get honest measurements from meshes, GeoValidate rebuilds the structure:
+
+- triangles are grouped into face regions;
+- cylinders and cones are fitted, and a fit is only accepted if its normals
+  agree with the facets;
+- draft is measured on the fitted surfaces rather than on individual facets,
+  which would otherwise give lots of false "no draft" findings;
+- holes are pieced back together from fragments;
+- fillet radii are estimated from the creases between facets.
+
+Mesh measurements carry a stated tolerance: ±0.3° on draft for surfaces that
+couldn't be fitted, and ±15% on radius. A mesh is only flagged when it's clearly
+past the limit.
+
+---
+
+## Training data and results
+
+There's no public dataset of CAD parts labelled with manufacturing defects, so
+the models are trained on synthetic ones. The generator builds plates,
+L-brackets and boxes with holes, pockets, ribs, bosses, fillets and draft.
+Building the dataset then goes like this:
+
+1. Each generated part has to pass every rule.
+2. One defect is injected into a copy of it. The defect has to be confirmed by
+   its own rule, and must measure at least 10% beyond the limit, so the labels
+   don't hinge on rounding.
+3. Every part is saved to STEP and read back, which is exactly what happens to
+   an upload.
+4. Every part is also saved as a bare mesh, so the models learn both file types.
 
 ```bash
-python training/build_dataset.py --n 3000 --workers 8   # ~6 min with 15 workers
-python training/train_models.py                         # ~5 s
+python training/build_dataset.py --n 3000 --workers 8   # about 6 minutes with 15 workers
+python training/train_models.py                         # a few seconds
 ```
 
-Building the dataset works as follows:
+The train, validation and test splits are made per source part. A part, its
+defective twin and their mesh versions always land in the same split, so the
+test set is genuinely unseen.
 
-- `build_dataset.py` generates `n` valid parts, rotating through the three
-  families. Each one must pass every rule.
-- It derives one defective copy of each, rotating through the five defect types.
-- Every part is written to STEP and read back, which is exactly what the
-  validator sees for an upload.
-- Every part is also stored as a bare triangle mesh (an STL twin), so the models
-  learn both input types.
-- Good part, defective copy and their mesh twins share a group id. The 70 / 15 / 15
-  train / validation / test split is made by group, so related records never
-  appear in two splits.
+On the full dataset (3,000 parts → 6,000 records) the rules flagged **0 of
+3,000** good parts and caught **all 3,000** injected defects, for both STEP and
+STL. On the 900-record test split:
 
-Output goes to `data/`: `features.csv`, `labels.jsonl`, `dataset_info.json` and
-`errors.log`. Parts that cannot take a given defect (for example no room for a
-pocket) are logged and re-based.
-
-Label check on the full dataset (3000 parts → 6000 records):
-
-| Input | Good parts flagged by a rule | Defects caught by their rule |
-|---|---|---|
-| STEP (B-Rep) | 0 / 1500 | 1500 / 1500 |
-| STL (mesh) | 0 / 1500 | 1500 / 1500 |
-
-### Results (held-out test split, 900 records)
-
-| | Value |
-|---|---|
-| Classifier accuracy / macro-F1 | 0.987 / 0.987 |
-| Classifier calibration error (ECE) | 0.006 |
-| Anomaly detector ROC-AUC (good vs. defective) | 0.990 (Isolation Forest alone: 0.669) |
-| Anomaly false-positive rate on good parts | 2.4 % |
-
-| Input | Classifier accuracy | Anomaly ROC-AUC | Anomaly FPR |
+| | STEP (B-Rep) | STL (mesh) | Overall |
 |---|---|---|---|
-| STEP (B-Rep) | 1.000 | 0.997 | 1.3 % |
-| STL (mesh) | 0.973 | 0.977 | 3.6 % |
+| Classifier accuracy | 1.000 | 0.973 | 0.987 |
+| Anomaly detector ROC-AUC | 0.997 | 0.977 | 0.990 |
+| Good parts the anomaly detector flags | 1.3% | 3.6% | 2.4% |
 
-Per class (F1): valid 0.987, thin wall 1.000, missing draft 0.990, hole near edge
-1.000, sharp internal corner 0.947, open shell 1.000.
+To see whether the anomaly detector really covers unknown problems, we retrained
+the classifier with one defect type removed and tested on that type:
 
-Ablation on defective vs. good (F1):
-
-| Method | F1 |
-|---|---|
-| Rules only | 1.000 |
-| Classifier only | 0.987 |
-| Anomaly detector only | 0.970 |
-| Combined (rules or classifier) | 0.993 |
-
-Unknown-defect experiment: the classifier is retrained without one defect type,
-and then that type is tested. The table shows the share of those defective parts
-flagged by the anomaly detector.
-
-| Held-out type | Classifier alone | Anomaly detector |
+| Defect the classifier never saw | Classifier flags it | Anomaly detector flags it |
 |---|---|---|
-| thin wall | 0.01 | 1.00 |
-| missing draft | 0.03 | 1.00 |
-| hole near edge | 0.07 | 1.00 |
-| sharp internal corner | 0.12 | 0.83 |
-| open shell | 0.00 | 1.00 |
+| Thin wall | 1% | 100% |
+| Missing draft | 3% | 100% |
+| Hole near edge | 7% | 100% |
+| Sharp internal corner | 12% | 83% |
+| Open shell | 0% | 100% |
 
-The rules are near-perfect here because the labels come from the same
-measurements (the injected defects are confirmed by their rules). The ML models
-are there for what rules cannot do:
+The full numbers are in [`models/metrics.json`](models/metrics.json) and on the
+Models page.
 
-- rank and explain issues,
-- give a second opinion that raises or lowers confidence,
-- catch parts that look unusual in ways no rule describes. The anomaly detector
-  catches 83–100 % of defect types it has never seen.
-
-All numbers are in [`models/metrics.json`](models/metrics.json) and on the
-Models page of the UI.
+A fair caveat: the rules look perfect here partly because the labels come from
+the same measurements. The interesting part is the ML. It ranks and explains,
+it gives a second opinion, and it catches what no rule describes.
 
 ---
 
@@ -261,46 +266,43 @@ Models page of the UI.
 pytest
 ```
 
-56 tests, about 1 minute:
+There are 56 tests and they take about a minute. They cover:
 
-- **Config:** profile resolution and validation.
-- **Rules:** hand-made shapes with known answers for every rule, including
-  profile switches.
-- **Regression benchmark:** fixed seeds; every family is valid as STEP and as
-  STL, and every defect is detected in every family after a STEP round trip
-  and as STL.
-- **Meshes:** STL/OBJ loading, welding, open and inverted meshes, fitted drafts
-  and hole recovery.
-- **Fusion and verdict:** fusion logic and verdict rules.
-- **End to end:** STEP/STL validation, JSON/HTML reports, `recompute` after a
-  dismissal, rules-only mode, and CLI exit codes.
+- the rules on hand-built shapes with known answers;
+- a fixed-seed regression benchmark: every part family must pass as STEP and as
+  STL, and every defect must be caught in every family both ways;
+- mesh repair (welding, open and inverted meshes);
+- the fusion and verdict logic;
+- full end-to-end runs through the pipeline and the CLI.
 
 ---
 
 ## Project layout
 
 ```
-geovalidate/        core library (ingest, analyze, rules, features, ml, fusion, pipeline, report, viz)
+geovalidate/        the library: ingest, analyze, rules, features, ml, fusion, pipeline, report, viz
 app/                Streamlit UI
 configs/rules.yaml  rules and manufacturing profiles
 training/           part generator, defect injection, dataset builder, model training
-models/             trained classifier, anomaly detector, metrics
-samples/            sample STEP/STL parts and the script that makes them
+models/             trained models and their metrics
+samples/            example STEP/STL parts (python samples/make_samples.py rebuilds them)
 tests/              pytest suite
-data/, results/     generated locally (git-ignored)
+docs/images/        screenshots for this README
 ```
+
+`data/` (the training set) and `results/` (saved validations) are created
+locally and aren't checked in.
 
 ## Limitations
 
-- **Synthetic training data.** The models have only seen three part families
-  made by one generator. On real parts the anomaly detector will often
-  recommend review because they look unfamiliar. That is by design, but it means
-  the ML output is advisory until the models are retrained on real, reviewed
-  parts. The rules do not depend on the training data.
-- **Mesh tolerances.** STL measurements are approximations (draft ±0.3° on
-  unfitted surfaces, radius ±15 %). Very coarse STL exports can hide small
-  fillets entirely.
-- **Draft** assumes a single pull direction (default +Z, configurable per
-  profile). Parting lines and side actions are not modelled.
-- **Prototype scope.** Five defect types, three families, single-body parts.
-  Assemblies, PMI/tolerances and sheet-metal rules are not covered.
+- **The models have only seen synthetic parts**: three families from one
+  generator. On your own parts the anomaly detector will often say "review
+  recommended" simply because they look unfamiliar. Treat the ML output as
+  advice until it's retrained on real, reviewed parts. The rules don't depend
+  on training data at all.
+- **STL measurements are approximate**: ±0.3° draft on unfitted surfaces, ±15%
+  on radius. A very coarse export can hide small fillets entirely.
+- **Draft assumes one pull direction** (+Z by default, configurable per
+  profile). Parting lines and side actions aren't modelled.
+- **It's a prototype**: five defect types and single-body parts. Assemblies,
+  tolerances and sheet-metal rules are out of scope for now.
